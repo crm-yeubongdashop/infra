@@ -1,0 +1,15 @@
+---
+- name: Add user
+  ansible.builtin.user:
+    name: "{{ prod_user }}"
+    state: present
+    shell: /bin/bash
+    password: "{{ prod_ssh_user_encrypt_pass }}"
+    update_password: always
+
+- name: Add user to sudo group
+  ansible.builtin.user:
+    name: "{{ prod_user }}"
+    groups: sudo
+    append: true
+

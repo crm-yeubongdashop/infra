@@ -1,0 +1,57 @@
+---
+- name: Update apt package list
+  ansible.builtin.apt:
+    update_cache: yes
+
+- name: Add Docker GPG key
+  ansible.builtin.apt_key:
+    url: https://download.docker.com/linux/ubuntu/gpg
+
+- name: Install Docker
+  ansible.builtin.apt:
+    name: docker.io
+    state: present
+
+- name: Install Docker Compose
+  ansible.builtin.get_url:
+    url: "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-{{ ansible_system | lower }}-{{ ansible_architecture }}"
+    dest: /usr/local/bin/docker-compose
+    mode: "0755"
+
+- name: Verify Docker Compose installation
+  ansible.builtin.command:
+    cmd: docker-compose --version
+  register: docker_compose_version
+  changed_when: false
+
+- name: Add user to Docker group
+  ansible.builtin.user:
+    name: "{{ prod_user }}"
+    groups: docker
+    append: yes
+
+- name: Create deploy folder
+  ansible.builtin.file:
+    path: "/var/deploy"
+    state: directory
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+    mode: "0755"
+
+- name: Copy docker file to deploy directory
+  ansible.builtin.copy:
+    src: "{{ prod_docker_dir }}/"
+    dest: "/var/deploy/"
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+    mode: "0755"
+    remote_src: no
+
+- name: Copy nginx file to deploy directory
+  ansible.builtin.copy:
+    src: "{{ prod_nginx_dir }}"
+    dest: "/var/deploy/"
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+    mode: "0755"
+    remote_src: no

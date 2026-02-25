@@ -1,0 +1,48 @@
+---
+- name: Docker login to GitLab Registry
+  ansible.builtin.shell:
+    cmd: echo "{{ GITLAB_ACCESS_TOKEN }}" | docker login {{ GITLAB_REGISTRY }} --username gitlab-ci-token --password-stdin
+  register: docker_login_result
+  failed_when: "'Login Succeeded' not in docker_login_result.stdout"
+
+- name: Pull and recreate the BE service
+  ansible.builtin.shell:
+    cmd: >
+      docker-compose -f docker-compose.ybds-be.prod.yml up -d --force-recreate
+  args:
+    chdir: /var/deploy
+  environment:
+    GITLAB_REGISTRY: "{{ GITLAB_REGISTRY }}"
+    YBDS_BE_CONTAINER_NAME: "{{ YBDS_BE_CONTAINER_NAME }}"
+    YBDS_BE_DOCKER_IMAGE: "{{ YBDS_BE_DOCKER_IMAGE }}"
+    YBDS_BE_PIPELINE_NUMBER: "{{ YBDS_BE_PIPELINE_NUMBER }}"
+    DB_HOST: "{{ DB_HOST }}"
+    DB_PORT: "{{ DB_PORT }}"
+    DB_USER: "{{ DB_USER }}"
+    DB_PASS: "{{ DB_PASS }}"
+    DB_ACCOUNT_NAME: "{{ DB_ACCOUNT_NAME }}"
+    DB_NOTIFICATION_NAME: "{{ DB_NOTIFICATION_NAME }}"
+    DB_ORDER_NAME: "{{ DB_ORDER_NAME }}"
+    DB_PRODUCT_NAME: "{{ DB_PRODUCT_NAME }}"
+    DB_SSL_MODE: "{{ DB_SSL_MODE }}"
+    SERVER_PORT: "{{ SERVER_PORT }}"
+    ENV: "{{ ENV }}"
+    JWT_SECRET: "{{ JWT_SECRET }}"
+    JWT_EXPIRY: "{{ JWT_EXPIRY }}"
+    UPLOAD_DIR: "{{ UPLOAD_DIR }}"
+    UPLOAD_MAX_SIZE_MB: "{{ UPLOAD_MAX_SIZE_MB }}"
+
+- name: Pull and recreate the FE service
+  ansible.builtin.shell:
+    cmd: >
+      docker-compose -f docker-compose.ybds-fe.prod.yml up -d --force-recreate
+  args:
+    chdir: /var/deploy
+  environment:
+    GITLAB_REGISTRY: "{{ GITLAB_REGISTRY }}"
+    REACT_APP_DOCKER_IMAGE: "{{ REACT_APP_DOCKER_IMAGE }}"
+    REACT_APP_PIPELINE_NUMBER: "{{ REACT_APP_PIPELINE_NUMBER }}"
+    NODE_ENV: "{{ NODE_ENV }}"
+    VITE_API_URL: "{{ VITE_API_URL }}"
+    VITE_WS_URL: "{{ VITE_WS_URL }}"
+    VITE_BASE_URL: "{{ VITE_BASE_URL }}"

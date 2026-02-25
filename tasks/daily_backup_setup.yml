@@ -1,0 +1,76 @@
+---
+# rclone setup
+- name: Install rclone using official install script
+  shell: "curl https://rclone.org/install.sh | sudo bash"
+
+- name: Ensure rclone config directory exists for user {{ prod_user }}
+  file:
+    path: "/home/{{ prod_user }}/.config/rclone"
+    state: directory
+    mode: '0700'
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+
+- name: Encrypt MEGA password using rclone
+  command: "rclone obscure {{ mega_pass }}"
+  register: encrypted_pass
+  changed_when: false
+
+- name: Configure rclone for MEGA (add remote)
+  lineinfile:
+    path: "/home/{{ prod_user }}/.config/rclone/rclone.conf"
+    line: |
+      [mega]
+      type = mega
+      user = {{ mega_user }}
+      pass = {{ encrypted_pass.stdout }}
+    create: yes
+    mode: '0600'
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+
+# daily backup setup
+- name: Ensure dump-pg directory exists and set permissions
+  file:
+    path: "/var/deploy/dump-pg"
+    state: directory
+    mode: "0700"
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+
+- name: Ensure backup_error.log exists with correct permissions
+  ansible.builtin.file:
+    path: /var/deploy/dump-pg/backup_error.log
+    state: touch
+    mode: '0600'
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+
+- name: Render backup script
+  template:
+    src: "{{ prod_dump_pg_script }}"
+    dest: "/var/deploy/dump-pg/backup.sh"
+    mode: "0700"
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+  vars:
+    db_container_name: "{{ DB_CONTAINER_NAME }}"
+    db_user: "{{ DB_USER }}"
+    db_pass: "{{ DB_PASS }}"
+    databases:
+      - "{{ DB_ACCOUNT_NAME }}"
+      - "{{ DB_NOTIFICATION_NAME }}"
+      - "{{ DB_ORDER_NAME }}"
+      - "{{ DB_PRODUCT_NAME }}"
+
+- name: Create cron job for database backup
+  ansible.builtin.cron:
+    name: "Database Backup"
+    minute: "0"
+    hour: "*/6"
+    job: >
+      BACKUP_FILE=$(/var/deploy/dump-pg/backup.sh 2>> /var/deploy/dump-pg/backup_error.log) &&
+      rclone copy "$BACKUP_FILE" mega: 2>> /var/deploy/dump-pg/backup_error.log &&
+      rm -f "$BACKUP_FILE" 2>> /var/deploy/dump-pg/backup_error.log
+    user: "{{ prod_user }}"
+    state: present

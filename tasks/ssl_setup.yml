@@ -1,0 +1,45 @@
+- name: Start Nginx container for Certbot
+  ansible.builtin.shell:
+    cmd: docker-compose -f docker-compose.nginx.letsencrypt.yml up -d nginx
+    chdir: /var/deploy/nginx
+
+- name: Generate SSL certificate with Certbot
+  ansible.builtin.shell:
+    cmd: >
+      docker-compose -f docker-compose.nginx.letsencrypt.yml run --rm certbot certonly
+      --webroot -w /var/www/certbot --force-renewal --email "{{ prod_email }}"
+      -d "{{ prod_domain }}" --agree-tos --no-eff-email
+    chdir: /var/deploy/nginx
+
+- name: Stop Nginx container for Certbot
+  ansible.builtin.shell:
+    cmd: docker-compose -f docker-compose.nginx.letsencrypt.yml down nginx
+    chdir: /var/deploy/nginx
+
+- name: Start Nginx container for production
+  ansible.builtin.shell:
+    cmd: docker-compose -f docker-compose.nginx.yml up -d nginx
+    chdir: /var/deploy/nginx
+
+- name: Create certbot renewal log file
+  ansible.builtin.file:
+    path: /var/deploy/nginx/certbot-renewal.log
+    state: touch
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0666'
+
+- name: Add cron job for certbot renewal
+  ansible.builtin.cron:
+    name: "Renew SSL certificate with Certbot"
+    minute: "0"
+    hour: "5"
+    day: "1"
+    month: "*/1"
+    user: "{{ ansible_user }}"
+    job: >
+      /usr/local/bin/docker-compose  -f /var/deploy/nginx/docker-compose.nginx.yml run --rm certbot certonly
+      --webroot -w /var/www/certbot --force-renewal --email "{{ prod_email }}"
+      -d "{{ prod_domain }}" --agree-tos --no-eff-email &&
+      /usr/local/bin/docker-compose  -f /var/deploy/nginx/docker-compose.nginx.yml restart nginx
+      >> /var/deploy/nginx/certbot-renewal.log 2>&1

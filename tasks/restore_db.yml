@@ -1,0 +1,37 @@
+---
+- name: Create restore-pg folder
+  ansible.builtin.file:
+    path: "/var/deploy/restore-pg"
+    state: directory
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+    mode: "0755"
+
+- name: Copy backup files to server
+  ansible.builtin.copy:
+    src: "{{ prod_dump_pg_dir }}/"
+    dest: "/var/deploy/restore-pg/"
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+    mode: "0644"
+    remote_src: no
+
+- name: Copy backup files into PostgreSQL container
+  ansible.builtin.command:
+    cmd: "docker cp /var/deploy/restore-pg/{{ item.filename }} {{ DB_CONTAINER_NAME }}:/tmp/{{ item.filename }}"
+  with_items:
+    - { filename: "{{ DB_ACCOUNT_NAME }}.backup" }
+    - { filename: "{{ DB_NOTIFICATION_NAME }}.backup" }
+    - { filename: "{{ DB_ORDER_NAME }}.backup" }
+    - { filename: "{{ DB_PRODUCT_NAME }}.backup" }
+
+- name: Restore PostgreSQL databases from backup files
+  ansible.builtin.command:
+    cmd: "docker exec {{ DB_CONTAINER_NAME }} sh -c 'export PGPASSWORD={{ DB_PASS }}; pg_restore -U {{ DB_USER }} -d {{ item.database_name }} --clean --if-exists -v /tmp/{{ item.filename }}'"
+  with_items:
+    - { filename: "{{ DB_ACCOUNT_NAME }}.backup", database_name: "{{ DB_ACCOUNT_NAME }}" }
+    - { filename: "{{ DB_NOTIFICATION_NAME }}.backup", database_name: "{{ DB_NOTIFICATION_NAME }}" }
+    - { filename: "{{ DB_ORDER_NAME }}.backup", database_name: "{{ DB_ORDER_NAME }}" }
+    - { filename: "{{ DB_PRODUCT_NAME }}.backup", database_name: "{{ DB_PRODUCT_NAME }}" }
+  become: true
+  become_user: "{{ prod_user }}"

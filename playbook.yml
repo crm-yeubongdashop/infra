@@ -1,0 +1,46 @@
+---
+- name: Deploy Production Environment
+  # hosts: prod_ssh_root
+  hosts: prod_ssh_user
+  become: true
+  vars_files:
+    - ./vars.prod.yml
+  vars:
+    ansible_become_timeout: 60  # Tăng thời gian chờ lên 60 giây
+
+  tasks:
+    # - name: Include user setup tasks
+    #   include_tasks: tasks/user_setup.yml
+    #   when: true
+
+    # - name: Include ssh key setup tasks
+    #   include_tasks: tasks/ssh_key_setup.yml
+    #   when: true
+
+    # - name: Include docker setup tasks
+    #   include_tasks: tasks/docker_setup.yml
+    #   when: true
+    
+    # - name: Include 3rd party setup tasks
+    #   include_tasks: tasks/3rd_party_setup.yml
+    #   when: true
+
+    # - name: Include restore db tasks
+    #   include_tasks: tasks/restore_db.yml
+    #   when: true
+
+    # - name: Include services setup tasks
+    #   include_tasks: tasks/services_setup.yml
+    #   when: true
+
+    # - name: Include daily backup setup tasks
+    #   include_tasks: tasks/daily_backup_setup.yml
+    #   when: true
+
+    # - name: Include ssl setup tasks
+    #   include_tasks: tasks/ssl_setup.yml
+    #   when: true
+
+    - name: Include manual db backup tasks
+      include_tasks: tasks/manual_db_backup.yml
+      when: true

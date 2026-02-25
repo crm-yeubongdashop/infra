@@ -1,0 +1,87 @@
+---
+# Giai đoạn 1: Tạo thư mục .ssh và sao chép khóa công khai SSH vào authorized_keys
+- name: Ensure .ssh directory exists for catsby
+  ansible.builtin.file:
+    path: "/home/{{ prod_user }}/.ssh"
+    state: directory
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+    mode: "0700"
+
+- name: Copy SSH public key to authorized_keys for catsby
+  ansible.builtin.copy:
+    src: "{{ prod_ssh_public_key_file }}"
+    dest: "/home/{{ prod_user }}/.ssh/authorized_keys"
+    owner: "{{ prod_user }}"
+    group: "{{ prod_user }}"
+    mode: "0600"
+
+- name: Verify permissions for .ssh directory and keys
+  ansible.builtin.command:
+    cmd: chmod 700 /home/{{ prod_user }}/.ssh/
+  become: true
+
+- name: Verify permissions for authorized_keys
+  ansible.builtin.command:
+    cmd: chmod 600 /home/{{ prod_user }}/.ssh/authorized_keys
+  become: true
+
+# Giai đoạn 2: Sửa lại ssd_config 
+- name: Ensure Include line is commented in sshd_config
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^Include /etc/ssh/sshd_config\.d/\*\.conf'
+    line: "#Include /etc/ssh/sshd_config.d/*.conf"
+    state: present
+    backrefs: yes
+
+- name: Configure sshd_config settings
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?(PasswordAuthentication|PubkeyAuthentication|PermitRootLogin|AddressFamily|ClientAliveInterval|ClientAliveCountMax)\s.*'
+    line: |
+      AddressFamily inet
+      PubkeyAuthentication yes
+      PasswordAuthentication no
+      PermitRootLogin no
+      ClientAliveInterval 60
+      ClientAliveCountMax 30
+    state: present
+    backrefs: yes
+
+- name: Restart SSH service
+  ansible.builtin.service:
+    name: ssh
+    state: restarted
+
+# Giai đoạn 3: chuyển cổng cho ssh
+- name: Create override directory for ssh.socket
+  ansible.builtin.file:
+    path: /etc/systemd/system/ssh.socket.d
+    state: directory
+    mode: "0755"
+
+- name: Configure override for ssh.socket
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ssh.socket.d/override.conf
+    content: |
+      [Socket]
+      ListenStream=
+      ListenStream={{ prod_ssh_port_alt }}
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Reload systemd daemon
+  ansible.builtin.command:
+    cmd: systemctl daemon-reload
+
+- name: Restart ssh.socket to apply changes
+  ansible.builtin.service:
+    name: ssh.socket
+    state: restarted
+
+- name: Ensure ssh.socket is enabled
+  ansible.builtin.service:
+    name: ssh.socket
+    enabled: true

@@ -1,0 +1,40 @@
+---
+- name: Run docker-compose with 3rd-party services
+  ansible.builtin.shell: |
+    export DB_CONTAINER_NAME="{{ DB_CONTAINER_NAME }}"
+    export DB_USER="{{ DB_USER }}"
+    export DB_PASS="{{ DB_PASS }}"
+    export DB_PORT="{{ DB_PORT }}"
+    docker-compose -f docker-compose.prod.3rd-party.yml up -d
+  args:
+    chdir: /var/deploy
+  become: true
+  environment:
+    DB_CONTAINER_NAME: "{{ DB_CONTAINER_NAME }}"
+    DB_USER: "{{ DB_USER }}"
+    DB_PASS: "{{ DB_PASS }}"
+    DB_PORT: "{{ DB_PORT }}"
+
+- name: Update pg_hba.conf to require password for all connections
+  ansible.builtin.shell: |
+    docker exec {{ DB_CONTAINER_NAME }} bash -c "sed -i 's/\\<trust\\>/md5/g' /var/lib/postgresql/data/pg_hba.conf"
+  become: true
+
+- name: Restart PostgreSQL container
+  ansible.builtin.shell: |
+    docker restart {{ DB_CONTAINER_NAME }}
+  become: true
+
+- name: Create databases in DB container
+  ansible.builtin.shell: |
+    docker exec {{ DB_CONTAINER_NAME }} sh -c "PGPASSWORD={{ DB_PASS }} psql -U {{ DB_USER }} -d postgres -c \"CREATE DATABASE {{ DB_ACCOUNT_NAME }};\""
+    docker exec {{ DB_CONTAINER_NAME }} sh -c "PGPASSWORD={{ DB_PASS }} psql -U {{ DB_USER }} -d postgres -c \"CREATE DATABASE {{ DB_NOTIFICATION_NAME }};\""
+    docker exec {{ DB_CONTAINER_NAME }} sh -c "PGPASSWORD={{ DB_PASS }} psql -U {{ DB_USER }} -d postgres -c \"CREATE DATABASE {{ DB_ORDER_NAME }};\""
+    docker exec {{ DB_CONTAINER_NAME }} sh -c "PGPASSWORD={{ DB_PASS }} psql -U {{ DB_USER }} -d postgres -c \"CREATE DATABASE {{ DB_PRODUCT_NAME }};\""
+  args:
+    chdir: /var/deploy
+  become: true
+  environment:
+    DB_CONTAINER_NAME: "{{ DB_CONTAINER_NAME }}"
+    DB_USER: "{{ DB_USER }}"
+    DB_PASS: "{{ DB_PASS }}"

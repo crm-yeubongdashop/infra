@@ -1,0 +1,6 @@
+vars.prod.yml
+/priv_key/
+/dump_pg/
+/manual_backups/
+
+.env.ybds-be

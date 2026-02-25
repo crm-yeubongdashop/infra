@@ -1,0 +1,15 @@
+---
+- name: Execute backup script
+  shell: "/var/deploy/dump-pg/backup.sh"
+  register: backup_result
+
+- name: Fetch backup file locally
+  fetch:
+    src: "{{ backup_result.stdout }}"
+    dest: "./manual_backups/"
+    flat: yes
+
+- name: Clean up remote backup file
+  file:
+    path: "{{ backup_result.stdout }}"
+    state: absent

@@ -1,0 +1,8 @@
+prod_ssh_root:
+  hosts:
+    YOUR_SERVER_IP:
+      ansible_host: "{{ prod_host }}"
+      ansible_user: "{{ prod_root }}"
+      ansible_ssh_pass: "{{ prod_ssh_pass }}"
+      ansible_port: "{{ prod_ssh_port }}"
+      ansible_ssh_timeout: "{{ prod_ssh_timeout }}"
